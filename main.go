@@ -2,7 +2,6 @@ package main
 
 import (
 	"add-ballast-to-train/httpclient_12306"
-	"fmt"
 	"github.com/DesolateYH/libary-yh-go/logger"
 	"go.uber.org/zap"
 	"time"
@@ -13,7 +12,7 @@ const cookie = "_uab_collina=170988487188063284151342; JSESSIONID=B1D022D40065D0
 func main() {
 	client := httpclient_12306.NewClient(cookie)
 	date := time.Now()
-	tickets, err := client.ListTickets(httpclient_12306.ListTicketsArgs{
+	tickets, err := client.ListTicketDetails(httpclient_12306.ListTicketsArgs{
 		Date:        date,
 		FromStation: "HZH",
 		ToStation:   "BJP",
@@ -21,7 +20,7 @@ func main() {
 	if err != nil {
 		logger.Get().Error("list tickets failed", zap.Error(err))
 	}
-	for _, ticket := range tickets {
-		fmt.Println(ticket)
+	for _, _ = range tickets {
+		//fmt.Println(ticket)
 	}
 }

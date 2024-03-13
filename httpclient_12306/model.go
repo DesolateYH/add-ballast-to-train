@@ -26,6 +26,7 @@ type TicketDetail struct {
 }
 
 type Station struct {
+	ShortName   string
 	Name        string
 	ArrivalTime string
 }

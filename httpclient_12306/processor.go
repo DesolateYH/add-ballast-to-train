@@ -12,7 +12,7 @@ import (
 )
 
 type Client interface {
-	ListTickets(args ListTicketsArgs) ([]string, error)
+	ListTicketDetails(args ListTicketsArgs) ([]TicketDetail, error)
 }
 
 type client struct {
@@ -32,7 +32,7 @@ type ListTicketsArgs struct {
 	ToStation   string
 }
 
-func (c *client) ListTickets(args ListTicketsArgs) ([]string, error) {
+func (c *client) ListTicketDetails(args ListTicketsArgs) ([]TicketDetail, error) {
 	formatTime := args.Date.Format(time.DateOnly)
 	requestURL := fmt.Sprintf(listTicketsURL, formatTime, args.FromStation, args.ToStation)
 	header := map[string]string{
@@ -51,10 +51,29 @@ func (c *client) ListTickets(args ListTicketsArgs) ([]string, error) {
 		return nil, errors.WithStack(err)
 	}
 
-	ticketDetails := make([]TicketDetail, 0, len(args.Date))
+	shortnameMap := resp.Data.Map
+
+	ticketDetails := make([]TicketDetail, 0, len(resp.Data.Result))
 	for _, result := range resp.Data.Result {
 		ss := strings.Split(result, "|")
-		ti
+		ticketDetails = append(ticketDetails, TicketDetail{
+			TrainNo: ss[3],
+			Status:  ss[11],
+			BeginStation: Station{
+				ShortName:   ss[4],
+				Name:        shortnameMap[ss[4]],
+				ArrivalTime: ss[8],
+			},
+			EndStation: Station{
+				ShortName:   ss[5],
+				Name:        shortnameMap[ss[5]],
+				ArrivalTime: ss[9],
+			},
+		})
 	}
-	return nil, nil
+	// TODO: delete this
+	if marshal, err := json.Marshal(ticketDetails); err == nil {
+		fmt.Println(string(marshal))
+	}
+	return ticketDetails, nil
 }
