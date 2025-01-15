@@ -1,7 +1,7 @@
-package httpclient_12306
+package train
 
 type ListTicketResponseBody struct {
-	Httpstatus int    `json:"httpstatus"`
+	HttpStatus int    `json:"httpstatus"`
 	Data       Data   `json:"data"`
 	Messages   string `json:"messages"`
 	Status     bool   `json:"status"`
@@ -20,13 +20,38 @@ type Data struct {
 
 type TicketDetail struct {
 	TrainNo      string
+	TrainName    string
 	Status       string
 	BeginStation Station
 	EndStation   Station
+	Seat         Seat
+}
+
+func (t TicketDetail) GetBeginStationName() string {
+	return t.BeginStation.Name
+}
+
+func (t TicketDetail) GetEndStationName() string {
+	return t.EndStation.Name
+}
+
+func (t TicketDetail) HaveSecondClass() bool {
+	return t.Seat.HaveSecondClass
+}
+
+type Seat struct {
+	HaveSecondClass bool
 }
 
 type Station struct {
 	ShortName   string
 	Name        string
 	ArrivalTime string
+}
+
+func haveSecondClass(rawData string) bool {
+	if rawData == "有" {
+		return true
+	}
+	return false
 }
