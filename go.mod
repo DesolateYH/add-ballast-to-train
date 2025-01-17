@@ -1,6 +1,6 @@
 module add-ballast-to-train
 
-go 1.21
+go 1.23
 
 require (
 	github.com/DesolateYH/libary-yh-go v0.0.5
