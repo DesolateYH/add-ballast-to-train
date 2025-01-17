@@ -16,18 +16,36 @@ var (
 )
 
 func main() {
+	run()
+}
+
+func run() {
 	router := gin.Default()
+
+	router.Use(corsMiddleware())
 
 	router.GET("/v1/available-ticket-details", listAvailableTicketDetails)
 
 	router.Run(":9000")
+}
 
+type listAvailableTicketDetailsQuery struct {
+	FromStation string `form:"from_station"`
+	ToStation   string `form:"to_station"`
 }
 
 func listAvailableTicketDetails(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	availableTicketDetail, err := domain.ListAvailableIntermediateStationTicketDetails(ctx)
+	var q listAvailableTicketDetailsQuery
+	err := c.ShouldBindQuery(&q)
+	if err != nil {
+		logger.Get().Error("err:", zap.Error(err))
+		c.Error(err)
+		return
+	}
+
+	availableTicketDetail, err := domain.ListAvailableIntermediateStationTicketDetails(ctx, q.FromStation, q.ToStation)
 	if err != nil {
 		logger.Get().Error("err:", zap.Error(err))
 		c.Error(err)

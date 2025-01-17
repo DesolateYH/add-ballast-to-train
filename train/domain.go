@@ -3,12 +3,14 @@ package train
 import (
 	"context"
 	"github.com/DesolateYH/libary-yh-go/logger"
+	"github.com/panjf2000/ants/v2"
 	"go.uber.org/zap"
+	"sync"
 	"time"
 )
 
 type Domain interface {
-	ListAvailableIntermediateStationTicketDetails(ctx context.Context) ([]AvailableIntermediateStationTicketDetails, error)
+	ListAvailableIntermediateStationTicketDetails(ctx context.Context, fromStation, toStation string) ([]AvailableIntermediateStationTicketDetails, error)
 }
 
 type domain struct {
@@ -19,14 +21,14 @@ func NewDomain(repository Repository) Domain {
 	return &domain{repository: repository}
 }
 
-func (d *domain) ListAvailableIntermediateStationTicketDetails(ctx context.Context) ([]AvailableIntermediateStationTicketDetails, error) {
+func (d *domain) ListAvailableIntermediateStationTicketDetails(ctx context.Context, fromStation, toStation string) ([]AvailableIntermediateStationTicketDetails, error) {
 	var availableTicketDetails []AvailableIntermediateStationTicketDetails
 
-	date := time.Now().AddDate(0, 0, 3)
+	date := time.Now().AddDate(0, 0, 0)
 	tickets, err := d.repository.ListTicketDetails(ListTicketsArgs{
 		Date:        date,
-		FromStation: "IOQ",
-		ToStation:   "FZS",
+		FromStation: fromStation,
+		ToStation:   toStation,
 	})
 	if err != nil {
 		return nil, err
@@ -55,8 +57,8 @@ func (d *domain) ListAvailableIntermediateStationTicketDetails(ctx context.Conte
 		}
 
 		availableTicketDetails = append(availableTicketDetails, AvailableIntermediateStationTicketDetails{
-			FromStation:   "LKS",
-			ToStation:     "IOQ",
+			FromStation:   fromStation,
+			ToStation:     toStation,
 			TicketDetails: ticketDetails,
 		})
 	}
@@ -78,28 +80,45 @@ func (d *domain) listIntermediateStationTicketDetails(ctx context.Context, args 
 	}
 	fromStation := args.sequences[0].StationShortName
 
+	wg := sync.WaitGroup{}
+	p, _ := ants.NewPool(10)
+	defer p.Release()
+	lock := sync.Mutex{}
+
 	for _, sequence := range args.sequences {
-		if sequence.StationShortName == "" {
-			logger.Get().Error("station name is empty", zap.Any("sequence", sequence))
-			continue
-		}
-		_ticketDetails, err := d.repository.ListTicketDetails(ListTicketsArgs{
-			Date:        args.date,
-			FromStation: fromStation,
-			ToStation:   sequence.StationShortName,
+		sequence := sequence
+		wg.Add(1)
+		err := p.Submit(func() {
+			defer wg.Done()
+			if sequence.StationShortName == "" {
+				logger.Get().Error("station name is empty", zap.Any("sequence", sequence))
+				return
+			}
+			_ticketDetails, err := d.repository.ListTicketDetails(ListTicketsArgs{
+				Date:        args.date,
+				FromStation: fromStation,
+				ToStation:   sequence.StationShortName,
+			})
+			if err != nil {
+				logger.Get().Error("fail to list ticket details", zap.Error(err), zap.Any("sequence", sequence))
+			}
+			for _, t := range _ticketDetails {
+				if t.TrainNo != args.trainNo {
+					continue
+				}
+				if t.HaveSecondClass() {
+					lock.Lock()
+					ticketDetails = append(ticketDetails, t)
+					lock.Unlock()
+				}
+			}
 		})
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range _ticketDetails {
-			if t.TrainNo != args.trainNo {
-				continue
-			}
-			if t.HaveSecondClass() {
-				ticketDetails = append(ticketDetails, t)
-			}
-		}
 	}
+
+	wg.Wait()
 
 	return ticketDetails, nil
 }

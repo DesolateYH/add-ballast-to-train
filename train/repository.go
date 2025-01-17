@@ -23,7 +23,7 @@ type repository struct {
 }
 
 func NewRepository(cookie string) Repository {
-	stationShortNameMap := make(map[string]string, 3000)
+	stationShortNameMap := make(map[string]string, 5000)
 	_ = json.Unmarshal(stationShortnameBytes, &stationShortNameMap)
 	return &repository{cookie: cookie, stationShortNameMap: stationShortNameMap}
 }
