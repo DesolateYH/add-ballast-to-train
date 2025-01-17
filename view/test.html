@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>输入框搜索示例</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f0f0f0;
+        }
+
+        form {
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        form input {
+            width: calc(50% - 10px);
+            padding: 10px;
+            margin: 10px 5px 20px 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            position: relative;
+        }
+
+        .dropdown {
+            position: absolute;
+            z-index: 10;
+            background-color: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            max-height: 150px;
+            overflow-y: auto;
+            width: calc(50% - 20px);
+            display: none;
+        }
+
+        .dropdown div {
+            padding: 10px;
+            cursor: pointer;
+        }
+
+        .dropdown div:hover {
+            background-color: #f0f0f0;
+        }
+    </style>
+</head>
+<body>
+<form id="searchForm">
+    <div style="position: relative; display: inline-block; width: calc(50% - 10px);">
+        <input type="text" id="input1" placeholder="参数1">
+        <div class="dropdown" id="dropdown1"></div>
+    </div>
+    <div style="position: relative; display: inline-block; width: calc(50% - 10px);">
+        <input type="text" id="input2" placeholder="参数2">
+        <div class="dropdown" id="dropdown2"></div>
+    </div>
+    <button type="submit">提交</button>
+</form>
+
+<script>
+    const jsonData = [
+        {
+            "city": "北京",
+            "code": "ILP",
+            "cityTrain": "八达岭",
+            "cityTrainPin": "Badaling"
+        },
+        {
+            "city": "北京",
+            "code": "VLP",
+            "cityTrain": "八达岭长城",
+            "cityTrainPin": "Badalingchangcheng"
+        }
+    ];
+
+    const input1 = document.getElementById('input1');
+    const input2 = document.getElementById('input2');
+    const dropdown1 = document.getElementById('dropdown1');
+    const dropdown2 = document.getElementById('dropdown2');
+
+    // 显示下拉框
+    function showDropdown(input, dropdown) {
+        dropdown.style.display = 'block';
+        updateDropdown(jsonData, dropdown); // 初次加载全量数据
+    }
+
+    // 隐藏下拉框
+    function hideDropdown(dropdown) {
+        dropdown.style.display = 'none';
+    }
+
+    // 更新下拉框内容
+    function updateDropdown(data, dropdown) {
+        dropdown.innerHTML = '';
+        data.forEach(item => {
+            const div = document.createElement('div');
+            div.textContent = item.cityTrain;
+            div.addEventListener('click', () => {
+                const input = dropdown === dropdown1 ? input1 : input2;
+                input.value = item.cityTrain; // 选择内容填充到输入框
+                hideDropdown(dropdown); // 隐藏下拉框
+            });
+            dropdown.appendChild(div);
+        });
+    }
+
+    // 根据输入值实时过滤数据
+    function filterData(inputValue) {
+        return jsonData.filter(item =>
+            item.city.includes(inputValue) || item.cityTrain.includes(inputValue)
+        );
+    }
+
+    // 监听输入框点击事件
+    input1.addEventListener('focus', () => showDropdown(input1, dropdown1));
+    input2.addEventListener('focus', () => showDropdown(input2, dropdown2));
+
+    // 监听输入框输入事件
+    input1.addEventListener('input', () => {
+        const filteredData = filterData(input1.value);
+        updateDropdown(filteredData, dropdown1);
+    });
+
+    input2.addEventListener('input', () => {
+        const filteredData = filterData(input2.value);
+        updateDropdown(filteredData, dropdown2);
+    });
+
+    // 点击页面其他位置隐藏下拉框
+    document.addEventListener('click', (e) => {
+        if (!input1.contains(e.target) && !dropdown1.contains(e.target)) {
+            hideDropdown(dropdown1);
+        }
+        if (!input2.contains(e.target) && !dropdown2.contains(e.target)) {
+            hideDropdown(dropdown2);
+        }
+    });
+</script>
+</body>
+</html>
