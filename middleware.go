@@ -1,6 +1,11 @@
 package main
 
-import "github.com/gin-gonic/gin"
+import (
+	"github.com/DesolateYH/libary-yh-go/logger"
+	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
+	"net/http"
+)
 
 func corsMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -19,5 +24,20 @@ func corsMiddleware() gin.HandlerFunc {
 		}
 
 		c.Next()
+	}
+}
+
+func errorHandlingMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		if len(c.Errors) > 0 {
+			for _, e := range c.Errors {
+				logger.Get().Error(e.Error(), zap.Error(e.Err))
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Internal Server Error",
+			})
+			c.Abort()
+		}
 	}
 }

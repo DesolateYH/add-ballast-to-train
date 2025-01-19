@@ -25,6 +25,8 @@ type TicketDetail struct {
 	BeginStation Station
 	EndStation   Station
 	Seat         Seat
+
+	sortFlag int
 }
 
 func (t TicketDetail) GetBeginStationName() string {

@@ -2,31 +2,44 @@ package train
 
 import (
 	"context"
+	_ "embed"
 	"github.com/DesolateYH/libary-yh-go/logger"
-	"github.com/panjf2000/ants/v2"
+	jsoniter "github.com/json-iterator/go"
+	"github.com/sourcegraph/conc/pool"
 	"go.uber.org/zap"
+	"sort"
 	"sync"
 	"time"
 )
 
 type Domain interface {
-	ListAvailableIntermediateStationTicketDetails(ctx context.Context, fromStation, toStation string) ([]AvailableIntermediateStationTicketDetails, error)
+	ListAvailableIntermediateStationTicketDetails(ctx context.Context, args ListAvailableIntermediateStationTicketDetailsArgs) ([]AvailableIntermediateStationTicketDetails, error)
+	ListCityStations() []CityStation
 }
 
 type domain struct {
-	repository Repository
+	repository   Repository
+	cityStations []CityStation
 }
 
-func NewDomain(repository Repository) Domain {
-	return &domain{repository: repository}
+func (d *domain) ListCityStations() []CityStation {
+	return d.cityStations
 }
 
-func (d *domain) ListAvailableIntermediateStationTicketDetails(ctx context.Context, fromStation, toStation string) ([]AvailableIntermediateStationTicketDetails, error) {
+type ListAvailableIntermediateStationTicketDetailsArgs struct {
+	FromStation string
+	ToStation   string
+	Date        time.Time
+}
+
+func (d *domain) ListAvailableIntermediateStationTicketDetails(ctx context.Context, args ListAvailableIntermediateStationTicketDetailsArgs) ([]AvailableIntermediateStationTicketDetails, error) {
+	fromStation := args.FromStation
+	toStation := args.ToStation
+
 	var availableTicketDetails []AvailableIntermediateStationTicketDetails
 
-	date := time.Now().AddDate(0, 0, 0)
 	tickets, err := d.repository.ListTicketDetails(ListTicketsArgs{
-		Date:        date,
+		Date:        args.Date,
 		FromStation: fromStation,
 		ToStation:   toStation,
 	})
@@ -39,7 +52,7 @@ func (d *domain) ListAvailableIntermediateStationTicketDetails(ctx context.Conte
 			TrainNo:     ticket.TrainNo,
 			FromStation: ticket.BeginStation.ShortName,
 			ToStation:   ticket.EndStation.ShortName,
-			DepartDate:  date,
+			DepartDate:  args.Date,
 		})
 		if err != nil {
 			return nil, err
@@ -49,7 +62,7 @@ func (d *domain) ListAvailableIntermediateStationTicketDetails(ctx context.Conte
 
 		ticketDetails, err := d.listIntermediateStationTicketDetails(ctx, listIntermediateStationTicketDetailsArgs{
 			sequences: enabledSequences,
-			date:      date,
+			date:      args.Date,
 			trainNo:   ticket.TrainNo,
 		})
 		if err != nil {
@@ -80,16 +93,12 @@ func (d *domain) listIntermediateStationTicketDetails(ctx context.Context, args 
 	}
 	fromStation := args.sequences[0].StationShortName
 
-	wg := sync.WaitGroup{}
-	p, _ := ants.NewPool(10)
-	defer p.Release()
 	lock := sync.Mutex{}
+	p := pool.New().WithMaxGoroutines(10)
 
-	for _, sequence := range args.sequences {
+	for i, sequence := range args.sequences {
 		sequence := sequence
-		wg.Add(1)
-		err := p.Submit(func() {
-			defer wg.Done()
+		p.Go(func() {
 			if sequence.StationShortName == "" {
 				logger.Get().Error("station name is empty", zap.Any("sequence", sequence))
 				return
@@ -106,19 +115,24 @@ func (d *domain) listIntermediateStationTicketDetails(ctx context.Context, args 
 				if t.TrainNo != args.trainNo {
 					continue
 				}
+				if t.EndStation.ShortName != sequence.StationShortName {
+					continue
+				}
 				if t.HaveSecondClass() {
 					lock.Lock()
+					t.sortFlag = i
 					ticketDetails = append(ticketDetails, t)
 					lock.Unlock()
 				}
 			}
 		})
-		if err != nil {
-			return nil, err
-		}
 	}
 
-	wg.Wait()
+	p.Wait()
+
+	sort.Slice(ticketDetails, func(i, j int) bool {
+		return i > j
+	})
 
 	return ticketDetails, nil
 }
@@ -132,4 +146,19 @@ func listEnabledSequences(stationSequence []StationSequence) []StationSequence {
 		sequences = append(sequences, b)
 	}
 	return sequences
+}
+
+//go:embed stations.json
+var cityStationBytes []byte
+
+func NewDomain(repository Repository) Domain {
+	var cityStations []CityStation
+	err := jsoniter.Unmarshal(cityStationBytes, &cityStations)
+	if err != nil {
+		panic(err)
+	}
+	return &domain{
+		repository:   repository,
+		cityStations: cityStations,
+	}
 }
